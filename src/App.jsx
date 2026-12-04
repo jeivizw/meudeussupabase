@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from './lib/supabase';
+import { supabase, supabaseConfigurado } from './lib/supabase';
 import AuthScreen from './components/AuthScreen';
 import ReportForm from './components/ReportForm';
 import ReportList from './components/ReportList';
@@ -8,15 +8,31 @@ import { Construction, LogOut, RefreshCw } from 'lucide-react';
 export default function App() {
   const [session, setSession] = useState(null);
   const [carregandoSessao, setCarregandoSessao] = useState(true);
+  const [erroInicial, setErroInicial] = useState('');
   const [registros, setRegistros] = useState([]);
   const [carregandoLista, setCarregandoLista] = useState(false);
   const [registroEmEdicao, setRegistroEmEdicao] = useState(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    if (!supabaseConfigurado || !supabase) {
+      setErroInicial(
+        'Chaves VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY não chegaram neste APK.'
+      );
       setCarregandoSessao(false);
-    });
+      return;
+    }
+
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        setSession(session);
+      })
+      .catch((err) => {
+        setErroInicial(err.message || 'Erro ao conectar no Supabase.');
+      })
+      .finally(() => {
+        setCarregandoSessao(false);
+      });
 
     const {
       data: { subscription },
@@ -34,6 +50,7 @@ export default function App() {
   }, [session]);
 
   async function carregarRegistros() {
+    if (!supabase) return;
     setCarregandoLista(true);
     const { data, error } = await supabase
       .from('buracos_vias')
@@ -47,6 +64,7 @@ export default function App() {
   }
 
   async function handleDelete(item) {
+    if (!supabase) return;
     const confirmar = window.confirm(`Excluir o registro em "${item.logradouro}"?`);
     if (!confirmar) return;
 
@@ -57,6 +75,7 @@ export default function App() {
   }
 
   async function handleLogout() {
+    if (!supabase) return;
     await supabase.auth.signOut();
   }
 
@@ -64,6 +83,17 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
         Carregando AsfaltoZero...
+      </div>
+    );
+  }
+
+  if (erroInicial) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-red-300 flex items-center justify-center p-6 text-center text-sm">
+        <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 max-w-sm">
+          <p className="font-bold text-red-200 mb-2">Erro ao iniciar o aplicativo</p>
+          <p>{erroInicial}</p>
+        </div>
       </div>
     );
   }
