@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase, supabaseConfigurado } from './lib/supabase';
+import { supabase, supabaseErro } from './lib/supabase';
 import AuthScreen from './components/AuthScreen';
 import ReportForm from './components/ReportForm';
 import ReportList from './components/ReportList';
@@ -7,20 +7,14 @@ import { Construction, LogOut, RefreshCw } from 'lucide-react';
 
 export default function App() {
   const [session, setSession] = useState(null);
-  const [carregandoSessao, setCarregandoSessao] = useState(true);
-  const [erroInicial, setErroInicial] = useState('');
+  const [carregandoSessao, setCarregandoSessao] = useState(!supabaseErro);
+  const [erroInicial, setErroInicial] = useState(supabaseErro);
   const [registros, setRegistros] = useState([]);
   const [carregandoLista, setCarregandoLista] = useState(false);
   const [registroEmEdicao, setRegistroEmEdicao] = useState(null);
 
   useEffect(() => {
-    if (!supabaseConfigurado || !supabase) {
-      setErroInicial(
-        'Chaves VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY não chegaram neste APK.'
-      );
-      setCarregandoSessao(false);
-      return;
-    }
+    if (supabaseErro || !supabase) return;
 
     supabase.auth
       .getSession()
@@ -79,6 +73,17 @@ export default function App() {
     await supabase.auth.signOut();
   }
 
+  if (erroInicial) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-red-300 flex items-center justify-center p-6 text-center text-sm">
+        <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 max-w-sm break-words">
+          <p className="font-bold text-red-200 mb-2">Erro ao iniciar o aplicativo</p>
+          <p>{erroInicial}</p>
+        </div>
+      </div>
+    );
+  }
+
   if (carregandoSessao) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
@@ -87,18 +92,6 @@ export default function App() {
     );
   }
 
-  if (erroInicial) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-red-300 flex items-center justify-center p-6 text-center text-sm">
-        <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 max-w-sm">
-          <p className="font-bold text-red-200 mb-2">Erro ao iniciar o aplicativo</p>
-          <p>{erroInicial}</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Proteção de rota: exige login via Supabase Auth
   if (!session) {
     return <AuthScreen />;
   }
